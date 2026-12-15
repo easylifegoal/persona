@@ -1761,7 +1761,8 @@ the text, and the rule has no target field: the reply always goes to the chat or
   hub stops, a send still in progress is cancelled and its outcome is saved as `failed_or_unknown`.
 - Each chat or topic gets at most one automatic reply per hour, across all rules: when two rules match the same
   message, only one replies. The cooldown belongs to the chat or topic, not to the rule, so deleting a rule and
-  creating it again does not reset it. A rule also sends at most 10 replies per hour. The hub reserves each reply in
+  creating it again does not reset it. The built-in Lark connector keeps one Inbox item per chat, so for its items the
+  whole chat shares one cooldown. A rule also sends at most 10 replies per hour. The hub reserves each reply in
   Postgres (`assistant_external_watch_acks`, one row per chat or topic, with expired rows removed in small batches as
   replies are reserved) before it sends, and a failed send is not retried.
 - Only a message that reached the hub less than 15 minutes ago gets a reply. A match that is delivered again later,
@@ -1772,7 +1773,11 @@ the text, and the rule has no target field: the reply always goes to the chat or
   Inbox item has no source, or is done or merged; when it is a bot handoff, or a one-to-one chat with a bot or app;
   when the owner or Persona already replied to the newest message or to the message that matched (the owner's reply
   the Lark connector reported, the group state recording a reply, or Persona's own sent reply); when its connector cannot reply to it; or when the
-  item comes from lark-cli, whose replies need a chosen sender identity. Only Lark connector items are supported.
+  item comes from lark-cli, whose replies need a chosen sender identity. Items of the built-in Lark connector (a `lark`
+  block, no generic `connector` block) reply into `chat:<feed>` (`chat:<account>:<feed>` for another account), the
+  thread a reply from the Inbox uses; other connectors' items reply into their `connector.thread`.
+- Each reply carries its own `client_id`, derived from the rule and the event, so the Lark gateway does not drop a
+  later automatic reply in the same chat as a repeat of the same text.
 - Before sending, the hub records the reply in the sent-as-user ledger (`let_through` kind `watch_auto_reply`) and
   does not send if that record cannot be written. The ledger row names the rule (`origin` holds only `watch_id`), not
   a conversation, so an automatic reply never makes any conversation start following the chat. After the send it saves the outcome (`sent`, `already_delivered` or

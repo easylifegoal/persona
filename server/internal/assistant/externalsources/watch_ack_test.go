@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"regexp"
 	"slices"
 	"strings"
 	"sync"
@@ -336,6 +337,8 @@ func ackWork(key string) w.ExternalInboxWork {
 	}, ReceivedAt: time.Now().Add(-time.Minute)}
 }
 
+var ackClientID = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-5[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$`)
+
 const ackItem = `{"id":"item_1","source":"lark","kind":"chat","last":"msg_9","connector":{"thread":"oc_chat:om_root","can_reply":true}}`
 
 type appCallLog struct {
@@ -417,8 +420,11 @@ func TestAcknowledgeWatchMatchRepliesWithTheFixedText(t *testing.T) {
 		reply, ok := params["reply"].(connectorwire.InboxReply)
 		want := connectorwire.InboxReply{Thread: "oc_chat:om_root", ItemID: "item_1", Last: "msg_9", Text: testAckText}
 		if !ok || reply.Thread != want.Thread || reply.ItemID != want.ItemID || reply.Last != want.Last || reply.Text != want.Text ||
-			len(reply.Mentions) != 0 || reply.ClientID != "" || len(reply.Changes) != 0 {
+			len(reply.Mentions) != 0 || len(reply.Changes) != 0 {
 			t.Fatalf("reply %#v, want %#v", params["reply"], want)
+		}
+		if !ackClientID.MatchString(reply.ClientID) {
+			t.Fatalf("client_id %q, want a name-based UUID", reply.ClientID)
 		}
 		sendID, _ := params["send_id"].(string)
 		if !strings.HasPrefix(sendID, "watch-ack:") || len(sendID) != len("watch-ack:")+32 {
@@ -472,6 +478,11 @@ func TestAcknowledgeWatchMatchRepliesWithTheFixedText(t *testing.T) {
 		second, _ := calls2.params[1].(map[string]any)
 		if first["send_id"] != sendID || second["send_id"] == sendID {
 			t.Fatalf("send ids %v, %v; the first run sent %v", first["send_id"], second["send_id"], sendID)
+		}
+		firstReply, _ := first["reply"].(connectorwire.InboxReply)
+		secondReply, _ := second["reply"].(connectorwire.InboxReply)
+		if firstReply.ClientID != reply.ClientID || secondReply.ClientID == reply.ClientID || !ackClientID.MatchString(secondReply.ClientID) {
+			t.Fatalf("client ids %q, %q; the first run sent %q", firstReply.ClientID, secondReply.ClientID, reply.ClientID)
 		}
 	})
 }
@@ -533,6 +544,8 @@ func TestAcknowledgeWatchMatchSkips(t *testing.T) {
 		{name: "persona replied to the trigger before a newer message", item: `{"id":"item_1","source":"lark","last":"msg_10","agent":{"state":"done","sent_of":"msg_9"},"connector":{"thread":"oc_chat","can_reply":true}}`, why: "already replied after the newest message"},
 		{name: "group state recorded a reply to the trigger", item: `{"id":"item_1","source":"lark","last":"msg_10","replied_of":"msg_9","connector":{"thread":"oc_chat","can_reply":true}}`, why: "already replied after the newest message"},
 		{name: "no connector", item: `{"id":"item_1","source":"lark","kind":"chat"}`, why: "cannot reply"},
+		{name: "lark block without a chat", item: `{"id":"item_1","source":"lark","kind":"chat","lark":{"feed_id":" "}}`, why: "cannot reply"},
+		{name: "lark block from another source", item: `{"id":"item_1","source":"github","kind":"chat","lark":{"feed_id":"oc_feed"}}`, why: "cannot reply"},
 		{name: "no thread", item: `{"id":"item_1","source":"lark","connector":{"can_reply":true}}`, why: "cannot reply"},
 		{name: "cannot reply", item: `{"id":"item_1","source":"lark","connector":{"thread":"oc_chat","can_reply":false}}`, why: "cannot reply"},
 		{name: "lark-cli", item: `{"id":"item_1","source":"larkcli","connector":{"thread":"larkcli:chat:oc_chat","can_reply":true}}`, why: "sender identity"},
@@ -571,6 +584,42 @@ func TestAcknowledgeWatchMatchSkips(t *testing.T) {
 			if len(logs) != 1 || !strings.Contains(logs[0], "watch auto-reply watch_ack: skipped for inbox item") || !strings.Contains(logs[0], tc.why) {
 				t.Fatalf("logs %q, want one skip naming %q", logs, tc.why)
 			}
+		})
+	}
+}
+
+func TestAcknowledgeWatchMatchRepliesToBuiltInLarkItems(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		lark   string
+		thread string
+	}{
+		{name: "primary account", lark: `{"feed_id":"oc_feed","is_group":true,"reply_to":"om_9","thread_kind":"topic"}`, thread: "chat:oc_feed"},
+		{name: "account one", lark: `{"account_id":1,"feed_id":"oc_feed"}`, thread: "chat:oc_feed"},
+		{name: "another account", lark: `{"account_id":2,"feed_id":"oc_feed"}`, thread: "chat:2:oc_feed"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				calls := &appCallLog{}
+				store, h := ackHost(t, `{"id":"item_1","source":"lark","kind":"chat","last":"msg_9","lark":`+tc.lark+`}`, calls)
+				New(h).AcknowledgeWatchMatch(t.Context(), ackWatch(), ackWork("ev-1"), time.Now())
+				synctest.Wait()
+				if len(calls.params) != 1 {
+					t.Fatalf("app calls %v, logs %q", calls.calls, h.Logs())
+				}
+				params, _ := calls.params[0].(map[string]any)
+				reply, _ := params["reply"].(connectorwire.InboxReply)
+				if params["source"] != "lark" || reply.Thread != tc.thread || reply.ItemID != "item_1" || reply.Last != "msg_9" || reply.Text != testAckText {
+					t.Fatalf("params %#v", params)
+				}
+				if !slices.Equal(store.claims, []string{"watch_ack|lark\n" + tc.thread}) {
+					t.Fatalf("claims %q", store.claims)
+				}
+				var target map[string]string
+				if err := json.Unmarshal(store.audits[0].Target, &target); err != nil || target["chat"] != "oc_feed" || target["thread"] != tc.thread {
+					t.Fatalf("audit target %s: %v", store.audits[0].Target, err)
+				}
+			})
 		})
 	}
 }

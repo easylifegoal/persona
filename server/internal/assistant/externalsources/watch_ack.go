@@ -6,10 +6,12 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"fmt"
 	"slices"
 	"strings"
 	"time"
 
+	"github.com/nwverse/persona/server/internal/assistant/inboxview"
 	"github.com/nwverse/persona/server/internal/assistant/outboundvoice"
 	w "github.com/nwverse/persona/server/internal/assistantwire"
 	"github.com/nwverse/persona/server/internal/connectorwire"
@@ -46,6 +48,7 @@ type watchAckItem struct {
 	RepliedOf     string                       `json:"replied_of"`
 	OwnerResponse *connectorwire.OwnerResponse `json:"owner_response"`
 	Agent         *watchAckAgent               `json:"agent"`
+	Lark          *w.InboxLark                 `json:"lark"`
 	Connector     *w.InboxConnector            `json:"connector"`
 }
 
@@ -105,6 +108,7 @@ func (c *Component) prepareWatchAck(ctx context.Context, watch w.ExternalWatch, 
 	if err := json.Unmarshal(raw, &item); err != nil {
 		return skip("the inbox item could not be decoded: " + err.Error())
 	}
+	thread, replyable := watchAckThread(item)
 	switch {
 	case item.Source == "":
 		return skip("the inbox item has no source")
@@ -118,12 +122,11 @@ func (c *Component) prepareWatchAck(ctx context.Context, watch w.ExternalWatch, 
 		item.RepliedOf != "" && (item.RepliedOf == item.Last || item.RepliedOf == work.Cursor),
 		item.Agent != nil && item.Agent.SentOf != "" && (item.Agent.SentOf == item.Last || item.Agent.SentOf == work.Cursor):
 		return skip("the owner or Persona already replied after the newest message")
-	case item.Connector == nil || !item.Connector.CanReply || item.Connector.Thread == "":
+	case !replyable:
 		return skip("its source cannot reply to it")
 	case item.Source == "larkcli":
 		return skip("lark-cli items need a chosen sender identity, which automatic replies do not support")
 	}
-	thread := item.Connector.Thread
 	claimed, err := store.ClaimExternalWatchAck(ctx, watch.ID, item.Source+"\n"+thread, now)
 	if err != nil {
 		c.host.Logf("watch auto-reply %s: not sent to inbox item %s: reserving the reply failed: %v", watch.ID, inboxID, err)
@@ -153,6 +156,9 @@ func (c *Component) prepareWatchAck(ctx context.Context, watch w.ExternalWatch, 
 		return watchAckSend{}, false
 	}
 	sum := sha256.Sum256([]byte(string(watch.ID) + "\n" + work.Key))
+	u := sum[16:]
+	u[6], u[8] = u[6]&0x0f|0x50, u[8]&0x3f|0x80
+	clientID := fmt.Sprintf("%x-%x-%x-%x-%x", u[0:4], u[4:6], u[6:8], u[8:10], u[10:16])
 	return watchAckSend{
 		store:   store,
 		watchID: watch.ID,
@@ -160,10 +166,21 @@ func (c *Component) prepareWatchAck(ctx context.Context, watch w.ExternalWatch, 
 		auditID: auditID,
 		params: map[string]any{
 			"source":  item.Source,
-			"reply":   connectorwire.InboxReply{Thread: thread, ItemID: cmp.Or(item.ID, inboxID), Last: item.Last, Text: watch.AckText},
+			"reply":   connectorwire.InboxReply{Thread: thread, ItemID: cmp.Or(item.ID, inboxID), Last: item.Last, Text: watch.AckText, ClientID: clientID},
 			"send_id": "watch-ack:" + hex.EncodeToString(sum[:16]),
 		},
 	}, true
+}
+
+func watchAckThread(item watchAckItem) (string, bool) {
+	switch {
+	case item.Connector != nil:
+		return item.Connector.Thread, item.Connector.CanReply && item.Connector.Thread != ""
+	case item.Source == "lark" && item.Lark != nil && strings.TrimSpace(item.Lark.FeedID) != "":
+		return string(inboxview.AppendMigratedThread(nil, true, item.Lark.AccountID, item.Lark.FeedID, false, 0, "", "", false, "")), true
+	default:
+		return "", false
+	}
 }
 
 func (c *Component) sendWatchAck(ctx context.Context, send watchAckSend) {
