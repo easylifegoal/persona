@@ -82,17 +82,18 @@ type legacyInboxState struct {
 }
 
 type inboxGroup struct {
-	key       string
-	chatID    string
-	threadID  string
-	chatName  string
-	mentioned bool
-	addressed bool
-	handoff   bool
-	pinned    bool
-	messages  []adapter.Message
-	latest    adapter.Message
-	replied   bool
+	key            string
+	chatID         string
+	threadID       string
+	chatName       string
+	mentioned      bool
+	ownerMentioned bool
+	addressed      bool
+	handoff        bool
+	pinned         bool
+	messages       []adapter.Message
+	latest         adapter.Message
+	replied        bool
 }
 
 // SetStateStore attaches the manager's Postgres-backed settings store. Tests
@@ -907,6 +908,7 @@ func (c *Connector) groupMessages(messages []adapter.Message, auth adapter.AuthS
 		current.latest = message
 		current.replied = false
 		current.mentioned = current.mentioned || mentioned
+		current.ownerMentioned = current.ownerMentioned || messageMentionsOwner(message, me)
 		current.addressed = current.addressed || addressed
 	}
 	return out
@@ -976,6 +978,7 @@ func (c *Connector) thingForGroup(ctx context.Context, group *inboxGroup, auth a
 		currentMessages = append(currentMessages, message)
 		group.replied = false
 		group.mentioned = group.mentioned || messageMentions(message, me)
+		group.ownerMentioned = group.ownerMentioned || messageMentionsOwner(message, me)
 	}
 	for _, message := range contextMessages {
 		if group.handoff {
@@ -1059,6 +1062,7 @@ func (c *Connector) thingForGroup(ctx context.Context, group *inboxGroup, auth a
 		Sender:        latest.Sender.Name,
 		Preview:       firstLine(inboxMessageText(latest, lang)),
 		PreviewMedia:  messageImage(latest),
+		Mentioned:     group.ownerMentioned && !group.handoff,
 		Context:       contextFor(currentMessages, history, me),
 		At:            messageTime(latest),
 		Last:          latest.MessageID,
@@ -1336,6 +1340,10 @@ func messageMentions(message adapter.Message, me string) bool {
 	return mentionsOwner(message, me) || mentionsAll(message)
 }
 
+func messageMentionsOwner(message adapter.Message, me string) bool {
+	return mentionsOwner(message, me) || cardMentionsOwner(message, me)
+}
+
 // mentionsOwner: the message @'s the owner, by the mention's id only: another person can have the owner's display name.
 func mentionsOwner(message adapter.Message, me string) bool {
 	if me == "" {
@@ -1555,7 +1563,7 @@ func contextLines(messages []adapter.Message, me string, runes int) string {
 			name = message.Sender.ID
 		}
 		b.WriteString(name)
-		if mentionsOwner(message, me) || cardMentionsOwner(message, me) {
+		if messageMentionsOwner(message, me) {
 			b.WriteString(markOwner)
 		}
 		if mentionsAll(message) {

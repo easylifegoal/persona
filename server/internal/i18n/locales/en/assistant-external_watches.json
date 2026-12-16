@@ -19,6 +19,7 @@
   "match_from": "From {value}",
   "match_keywords": "Keywords: {value}",
   "match_mentions": "Mentions {value}",
+  "mention_direct_messages": "direct messages",
   "space_health": "Health",
   "from": "From: {sender}",
   "create_watch": "Create watch \"{title}\" on {source}.",

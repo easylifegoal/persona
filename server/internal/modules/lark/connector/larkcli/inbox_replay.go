@@ -97,6 +97,7 @@ func (c *Connector) ReplayMessages(ctx context.Context, chatID, start, end strin
 			activity.messages, activity.latest, activity.pinned = []adapter.Message{message}, message, true
 			activity.addressed = mentionsBot(message, auth) || cardAddressesOwner(message, auth)
 			activity.mentioned = messageMentions(message, auth.OpenID) || activity.addressed
+			activity.ownerMentioned = messageMentionsOwner(message, auth.OpenID)
 			if thing := c.thingForGroup(ctx, &activity, auth); thing.Thread != "" {
 				things = append(things, thing)
 			}
