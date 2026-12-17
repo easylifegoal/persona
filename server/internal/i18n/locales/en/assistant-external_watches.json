@@ -19,6 +19,7 @@
   "match_from": "From {value}",
   "match_keywords": "Keywords: {value}",
   "match_mentions": "Mentions {value}",
+  "match_kinds": "Event types: {value}",
   "mention_direct_messages": "direct messages",
   "space_health": "Health",
   "from": "From: {sender}",
@@ -33,5 +34,6 @@
   "filter_senders": "Senders: {value}.",
   "filter_keywords": "Keywords: {value}.",
   "filter_mentions": "Mentions: {value}.",
+  "filter_kinds": "Event types: {value}.",
   "declined": "You declined the watch rule change."
 }
