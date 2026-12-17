@@ -25,18 +25,32 @@ def loom_screen(path):
             and not TEST.search(path))
 
 
+def system_manifest(path):
+    if TEST.search(path):
+        return False
+    if path.startswith("apple/"):
+        return path.endswith((".yml", ".yaml", "/Info.plist", "-Info.plist", ".entitlements"))
+    if path.startswith("android/"):
+        return path.endswith("/src/main/AndroidManifest.xml")
+    if path.startswith("harmony/"):
+        return (path.endswith("/module.json5") or
+                "/resources/base/profile/" in path and path.endswith((".json", ".json5")))
+    return False
+
+
 def production(path):
     return (path.startswith(ROOTS) and not TEST.search(path) and
             (path.endswith(SCRIPTS + (".swift", ".kt", ".ets", ".html", ".xml")) or
-             loom_screen(path) or path == "browser-extension/manifest.json"))
+             loom_screen(path) or path == "browser-extension/manifest.json" or system_manifest(path)))
 
 
 class Ownership:
-    def __init__(self, text):
+    def __init__(self, text, pages=()):
+        self.pages = pages
         self.modules, self.rules = classification.parse(text)
 
     def internal(self, path):
-        """Nearest explicit unit wins, including Core islands inside a module."""
+        """Identify cross-owner mounts and moves. Never skip a source based on ownership."""
         if SETTINGS.match(path) and not CATEGORY.match(path.rsplit("/", 1)[-1]):
             return True
         kind = path.partition("/")[0]
