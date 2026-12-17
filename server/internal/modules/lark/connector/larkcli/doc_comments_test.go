@@ -56,8 +56,8 @@ func TestDocumentCommentsMentionParticipationCursorAndDedup(t *testing.T) {
 	}
 	// The mention renders as "@某人", marked "（@了我）" because this mention_user is the watching user themself
 	// (documentRawText); the comment's notice kind is carried into Context for the model to read.
-	if !strings.Contains(first.Preview, "@某人（@了我）") || !strings.Contains(first.Context, "Notice: mention") || !first.Mentioned {
-		t.Fatalf("mention rendering/notice/flag missing: %+v", first)
+	if !strings.Contains(first.Preview, "@某人（@了我）") || !strings.Contains(first.Context, "Notice: mention") {
+		t.Fatalf("mention rendering/notice missing: %+v", first)
 	}
 	if c.pollDocuments(context.Background()) {
 		t.Fatal("same comments were collected twice")
@@ -75,24 +75,8 @@ func TestDocumentCommentsMentionParticipationCursorAndDedup(t *testing.T) {
 	if len(things) != 1 || things[0].Thread != first.Thread || things[0].Last == first.Last || !strings.Contains(things[0].Preview, "missing step") {
 		t.Fatalf("reply did not update one thread: %+v", things)
 	}
-	if !strings.Contains(things[0].Context, "Notice: reply") || things[0].Mentioned {
-		t.Fatalf("a plain reply's notice or mention flag: %+v", things[0])
-	}
-}
-
-func TestDocumentCommentsKeepAnOwnerMentionFromEarlierInTheSameRound(t *testing.T) {
-	c := docTestConnector(t, "comments_reply")
-	t.Setenv("LARKCLI_FAKE_PHASE", "reply")
-	link := "https://example.feishu.cn/docx/doc_example"
-	if err := c.SetOptions(json.RawMessage(`{"documents":["` + link + `"]}`)); err != nil {
-		t.Fatal(err)
-	}
-	if !c.pollDocuments(context.Background()) {
-		t.Fatal("the comment round did not move")
-	}
-	things, err := c.Collect(context.Background())
-	if err != nil || len(things) != 1 || !strings.Contains(things[0].Preview, "missing step") || !things[0].Mentioned {
-		t.Fatalf("things = %+v, err = %v; want the newest reply flagged with the earlier mention of the owner", things, err)
+	if !strings.Contains(things[0].Context, "Notice: reply") {
+		t.Fatalf("a plain reply's notice: %+v", things[0])
 	}
 }
 

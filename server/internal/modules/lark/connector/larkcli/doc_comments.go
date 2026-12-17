@@ -826,7 +826,7 @@ func (c *Connector) consumeComment(doc *watchedDocument, comment adapter.Comment
 		}
 	}
 	var candidate *commentEvent
-	latest, mentioned := "", false
+	latest := ""
 	for _, event := range events {
 		if event.ID == "" {
 			continue
@@ -855,7 +855,6 @@ func (c *Connector) consumeComment(doc *watchedDocument, comment adapter.Comment
 		if !event.Mention && !participated && !ownedAll {
 			continue
 		}
-		mentioned = mentioned || event.Mention
 		if candidate == nil || event.At.After(candidate.At) {
 			copy := event
 			candidate = &copy
@@ -866,7 +865,6 @@ func (c *Connector) consumeComment(doc *watchedDocument, comment adapter.Comment
 	}
 	thread := "doc:" + doc.URL + ":" + comment.ID
 	thing := c.documentThing(doc, comment, *candidate, me, thread, lang)
-	thing.Mentioned = mentioned
 	if !candidate.At.IsZero() && !candidate.At.After(time.Now().Add(24*time.Hour)) && cursor != "" && eventRevision(*candidate) <= cursor {
 		// The event can be a newly observed reply with an older source clock;
 		// Seen still makes it idempotent, while this guard avoids rewinding an
