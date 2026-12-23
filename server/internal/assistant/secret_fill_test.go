@@ -137,32 +137,6 @@ func TestSecretFillReadyNeedsTheGateAndTheNode(t *testing.T) {
 	}
 }
 
-func TestSecretFillReadyOnTheManagersOwnComputer(t *testing.T) {
-	r := newHandoffRig(t)
-	r.f.mu.Lock()
-	r.f.devices[1].Kind = "local"
-	r.f.mu.Unlock()
-	for _, c := range []struct {
-		nodes      map[string]bool
-		want, fact string
-	}{
-		{r.devs.without, "Box runs a resident node older than this, so no secret can be filled there", "resident_node_older_than_secret_fill"},
-		{r.devs.stdio, "personad manager node install --builtin", "no_resident_node_install_local_node"},
-		{r.devs.pending, "has not reached yet, so no secret can be filled there now. Nothing needs installing", "resident_node_not_reached_yet"},
-	} {
-		r.devs.mu.Lock()
-		c.nodes["box"] = true
-		r.devs.mu.Unlock()
-		err := r.s.SecretFillReady(context.Background(), "box")
-		if err == nil || !strings.Contains(err.Error(), c.want) || strings.Contains(err.Error(), "ssh") || strings.Contains(err.Error(), "Persona Link") {
-			t.Fatalf("%v, want %q", err, c.want)
-		}
-		if f := r.s.secretFill().Fact(r.f.devices[1]); f.Reason() != c.fact || f.Value() == true {
-			t.Fatalf("secret_fill %+v, want %s", f, c.fact)
-		}
-	}
-}
-
 // A computer_run fill's card (site app://<bundle id>, card.App) names the app, not a website, and its Always rule
 // keeps the app.
 func TestSecretFillCardForAnApp(t *testing.T) {

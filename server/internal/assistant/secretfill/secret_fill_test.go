@@ -238,6 +238,9 @@ func TestLocalComputerIsPointedToItsOwnResidentNode(t *testing.T) {
 					t.Errorf("a local computer is told about ssh or Persona Link: %q", got)
 				}
 			}
+			if got, want := errText(New(h).Ready(context.Background(), "box")), errText(New(h).NodeMissing(context.Background(), "box", nodes, "filled")); got != want {
+				t.Errorf("Ready = %q, want %q", got, want)
+			}
 			if got, want := New(h).Fact(d), placement.ExplainedFact(false, c.fact); !reflect.DeepEqual(got, want) {
 				t.Errorf("Fact = %+v, want %+v", got, want)
 			}
