@@ -23,6 +23,8 @@ export type WorkbenchScene =
   | "overview"
   | "tasks"
   | "agents"
+  | "new_agent"
+  | "workspace_board"
   | "messages"
   | "schedules"
   | "devices"
@@ -1908,6 +1910,33 @@ export const WORKBENCH_REGIONS: readonly WorkbenchRegionDef[] = [
     ],
   },
   {
+    id: "core/tasks.direction-okr",
+    domain: "workspace",
+    scene: "tasks",
+    containerKind: "ordered_pinned",
+    owner: "ui_placements",
+    titleKey: "settings-ui-layout.slot_tasks_direction_okr",
+    descKey: "settings-ui-layout.slot_tasks_direction_okr_desc",
+    icon: "target",
+    clients: ["web"],
+    variants: [],
+    items: [
+      {
+        id: "module/task-workspace/direction-okr",
+        titleKey: "settings-ui-layout.item_tasks_direction_okr",
+        descKey: "settings-ui-layout.item_tasks_direction_okr_desc",
+        icon: "target",
+        defaultVisibility: "pinned",
+        management: {
+          labelKey: "settings-ui-layout.link_task_workspace_module",
+          targetNameKey: "settings-ui-layout.item_tasks_direction_okr",
+          route: { category: "integrations", integrationSub: "builtin_module:task-workspace" },
+          assistantScoped: true,
+        },
+      },
+    ],
+  },
+  {
     id: "core/tasks.detail-toolbar",
     domain: "workspace",
     scene: "tasks",
@@ -2259,7 +2288,7 @@ export const WORKBENCH_REGIONS: readonly WorkbenchRegionDef[] = [
   {
     id: "core/agents.worktree-actions",
     domain: "agents",
-    scene: "agents",
+    scene: "workspace_board",
     containerKind: "ordered_with_more",
     owner: "ui_placements",
     titleKey: "settings-ui-layout.slot_agents_worktree",
@@ -2306,7 +2335,7 @@ export const WORKBENCH_REGIONS: readonly WorkbenchRegionDef[] = [
   {
     id: "core/agents.workspace-board-toolbar",
     domain: "agents",
-    scene: "agents",
+    scene: "workspace_board",
     containerKind: "ordered_with_more",
     owner: "ui_placements",
     titleKey: "settings-ui-layout.slot_agents_board",
@@ -2327,7 +2356,7 @@ export const WORKBENCH_REGIONS: readonly WorkbenchRegionDef[] = [
   {
     id: "core/agents.launch-bar",
     domain: "agents",
-    scene: "agents",
+    scene: "new_agent",
     containerKind: "ordered_with_more",
     owner: "ui_placements",
     titleKey: "settings-ui-layout.slot_agents_launch_bar",

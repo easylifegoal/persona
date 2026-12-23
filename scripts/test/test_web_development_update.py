@@ -779,7 +779,7 @@ pathlib.Path({str(resumed)!r}).touch()
             "managers/m-0a1b2c/start-requests/request.json", "managers/m-0a1b2c/finished-terminal-tails/tail.txt",
             "managers/assistant/update/development-manager/retry.json",
             "uploads/terminal/expired", "uploads/snapshots/earlier-backup", "net-expose.json",
-            "kiro-runtime/identities/native.json",
+            "kiro-runtime/identities/native.json", "cursor-usage.off",
         )
         for name in excluded:
             path = runtime / name
