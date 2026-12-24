@@ -1322,8 +1322,9 @@ describe("quiet task requests across manager projections", () => {
     expect(tray({})).toMatchObject({ needsYou: [], verify: [{ key: "task:check" }], running: [] });
     const working = { state: "working", status: "working" } as const;
     const permission: Interaction = { ...agent, id: "routine-permission", kind: "permission", created_at: at };
-    for (const interactions of [[], [permission]]) {
-      expect(tray(working, interactions)).toMatchObject({ needsYou: [], verify: [], running: [{ key: "task:check" }] });
+    const blocked = { state: "needs_you", status: "blocked" } as const;
+    for (const [session, interactions] of [[working, []], [working, [permission]], [blocked, [permission]]] as const) {
+      expect(tray(session, [...interactions])).toMatchObject({ needsYou: [], verify: [], running: [{ key: "task:check" }] });
     }
   });
 
