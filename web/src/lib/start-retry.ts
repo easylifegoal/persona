@@ -31,7 +31,7 @@ export function planTaskOf(todo: Todo, plans: Record<string, TaskPlan>): PlanTas
 
 /** Whether an Agent is being started for a not-started task, the one rule of the task panel, the conversation's task
  *  lists and the In progress rows (#39633). What the hub says of the task goes first: a failed start, a wait, then its
- *  view's reason, then a review that holds. A task keeps that plan's id long after its start is over. */
+ *  view's reason, then a review that holds. */
 export function beingStarted(todo: Todo, plans: Record<string, TaskPlan>): boolean {
   if (todo.done_at || startFailure(todo, plans) || todo.wait != null) return false;
   if (todo.view) return todo.view.reason === "starting";
