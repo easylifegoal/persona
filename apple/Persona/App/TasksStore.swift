@@ -751,11 +751,11 @@ final class TasksStore {
 
     /// The agents going on that the conversation's action bar and board show besides its tasks (#1113): in the main
     /// conversation the ones no task stands for (opened by hand on the Agents page); in the others none.
-    func agents(of conversation: String, shown: AssistantLists.Shown? = nil) -> [DockAgent] {
-        let model = AppModel.shared
-        guard let main = model.assistantMain?.sessionID, conversation == main else { return [] }
-        let group = model.hub?.group ?? ""
+    func agents(of conversation: String, shown: AssistantLists.Shown? = nil, model: AppModel = .shared) -> [DockAgent] {
         let effectiveShown = shown ?? model.assistantShown
+        let samePageManager = shown == nil || model.assistantShown == nil || shown?.manager == model.assistantShown?.manager
+        guard samePageManager, let main = model.assistantMain?.sessionID, conversation == main else { return [] }
+        let group = model.hub?.group ?? ""
         let scope = effectiveShown == nil ? todoStore.scope : nil
         let scopedTodos = todos.values.filter { todo in
             if let effectiveShown { return effectiveShown.owns(todo.manager) }
@@ -943,7 +943,8 @@ final class TasksStore {
         let model = AppModel.shared
         return model.aggregatePendingInteractions.filter { ix in
             guard keys.contains(ix.sessionKey) else { return false }
-            return model.sameManager(ix.manager ?? model.session(ix.sessionKey)?.manager, todo.manager)
+            let owner = ix.manager.flatMap { $0.isEmpty ? nil : $0 } ?? model.session(ix.sessionKey)?.manager
+            return model.sameManager(owner, todo.manager)
         }
     }
 

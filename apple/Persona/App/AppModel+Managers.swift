@@ -232,17 +232,22 @@ extension AppModel {
     /// The manager whose lists and trays `key` (nil: the Persona page's current assistant) shows; nil with one manager.
     /// Another assistant's conversation opened from a notification, link or inbox keeps its own manager; spaces keep
     /// the default manager.
-    func assistantShown(for key: SessionKey?) -> AssistantLists.Shown? {
-        guard let roster = managerRoster, roster.isMulti else { return nil }
+    func assistantShown(for key: SessionKey?, itemManager: String? = nil) -> AssistantLists.Shown? {
+        let group = key?.group ?? hub?.group ?? ""
+        guard let roster = managerRosters[group], roster.isMulti else { return nil }
         if let key {
-            if let s = session(key), s.inSpace {
-                return AssistantLists.Shown(roster: roster, manager: roster.defaultID)
-            }
-            if let other = otherAssistant(of: key) {
-                return AssistantLists.Shown(roster: roster, manager: other.id)
+            if let s = session(key) {
+                if s.inSpace {
+                    return AssistantLists.Shown(roster: roster, manager: roster.defaultID)
+                }
+                if s.assistant {
+                    return AssistantLists.Shown(roster: roster, manager: roster.owner(s.manager))
+                }
+            } else if let opened = itemManager.flatMap({ $0.isEmpty ? nil : $0 }) ?? assistantItemManagers[key] ?? itemManager {
+                return AssistantLists.Shown(roster: roster, manager: roster.owner(opened))
             }
         }
-        return AssistantLists.Shown(roster: roster, manager: roster.owner(assistantManagerID))
+        return AssistantLists.Shown(roster: roster, manager: roster.owner(assistantPick(in: group)))
     }
 
     /// Manager `id` is the current assistant from now on, on this device (nil: the hub's default again, whichever that

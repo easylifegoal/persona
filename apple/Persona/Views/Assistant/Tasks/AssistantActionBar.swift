@@ -765,6 +765,8 @@ struct AssistantActionBar: View {
     var conversation: String
     /// The conversation's own session: its cards (Persona asking, an approval) wait in Needs You.
     var key: SessionKey? = nil
+    /// The manager this conversation was opened for before its session is listed (`ChatView.itemManager`).
+    var itemManager: String? = nil
     /// The conversation's model operating a Mac (#1343): its pill after the entries.
     var computer: ComputerActivity? = nil
     /// The pager over the composer (#12831): its To Decide entry comes first, and one of it and a tray shows at a time.
@@ -809,12 +811,12 @@ struct AssistantActionBar: View {
         // Closed, the bar draws what `ActionBarModel` worked out off the main thread (#40471); a tray that is open works it
         // out at each draw, so what the person opens and acts on is the latest.
         let model = AppModel.shared
-        let shown = model.assistantShown(for: key)
+        let shown = model.assistantShown(for: key, itemManager: itemManager)
         let barScope = ActionBarModel.Scope(conversation: conversation, group: key?.group ?? model.hub?.group ?? "",
                                             machine: key?.machineID, manager: shown?.manager)
         let barResetKey = "\(conversation)\u{0}\(shown?.manager ?? "")"
-        let bar = ActionBarModel.model(for: barScope, key: key)
-        let content = open == nil ? bar.current() : Self.content(conversation, key: key, includeVerificationBatch: open == .verify)
+        let bar = ActionBarModel.model(for: barScope, key: key, itemManager: itemManager)
+        let content = open == nil ? bar.current() : Self.content(conversation, key: key, itemManager: itemManager, includeVerificationBatch: open == .verify)
         let row = entryRow
         let samePageManager = shown == nil || shown?.manager == model.assistantShown?.manager
         let inMain = samePageManager && conversation == model.assistantMain?.sessionID && model.api != nil
@@ -957,7 +959,7 @@ struct AssistantActionBar: View {
         .onDisappear { bar.disappeared() }
         .onChange(of: barScope) { old, new in
             ActionBarModel.existing(for: old)?.disappeared()
-            ActionBarModel.model(for: new, key: key).appeared()
+            ActionBarModel.model(for: new, key: key, itemManager: itemManager).appeared()
         }
         .onChange(of: barResetKey) {
             open = nil; wrapUpOpen = false; pipelineOpen = false; pipelineSelectedID = nil
@@ -1017,7 +1019,7 @@ struct AssistantActionBar: View {
         .task {
             guard let prefix = UserDefaults.standard.string(forKey: "openNeedsRow") else { return }
             for _ in 0..<60 {
-                if let first = Self.content(conversation, key: key).needsYou.map(\.id).first(where: { $0.hasPrefix(prefix) }) {
+                if let first = Self.content(conversation, key: key, itemManager: itemManager).needsYou.map(\.id).first(where: { $0.hasPrefix(prefix) }) {
                     open = .needsYou
                     drawn.insert(first)
                     expanded.insert(first)
@@ -1042,11 +1044,11 @@ struct AssistantActionBar: View {
         }
         .tabActiveTask(id: barScope) {
             // In front again (the tab, the app): what turned with the clock meanwhile is worked out now, not a minute on.
-            ActionBarModel.model(for: barScope, key: key).tick()
+            ActionBarModel.model(for: barScope, key: key, itemManager: itemManager).tick()
             while !Task.isCancelled {
                 do { try await Task.sleep(for: .seconds(60)) } catch { return }
                 minute &+= 1
-                ActionBarModel.model(for: barScope, key: key).tick()
+                ActionBarModel.model(for: barScope, key: key, itemManager: itemManager).tick()
             }
         }
         .accessibilityElement(children: .contain)
@@ -1058,8 +1060,8 @@ struct AssistantActionBar: View {
     /// What the bar lists and counts for `conversation`, worked out here at once: a tray that is open, the first draw, tests
     /// (`ActionBarModel` keeps it off the main thread otherwise). The inputs are read here (`inputs`), the work is
     /// `work`, the same both ways.
-    static func content(_ conversation: String, key: SessionKey? = nil, includeVerificationBatch: Bool = false) -> ActionTrayContent {
-        let barInputs = inputs(conversation, key: key)
+    static func content(_ conversation: String, key: SessionKey? = nil, itemManager: String? = nil, includeVerificationBatch: Bool = false) -> ActionTrayContent {
+        let barInputs = inputs(conversation, key: key, itemManager: itemManager)
         var content = work(barInputs)
         let model = AppModel.shared
         if includeVerificationBatch, model.api != nil {
@@ -1072,10 +1074,10 @@ struct AssistantActionBar: View {
 
     /// Everything `work` reads, read from the stores (#40471): values only, so the work can run anywhere. The stores'
     /// lookups the split used to call back into are answered here, as sets.
-    static func inputs(_ conversation: String, key: SessionKey?, now: Date = .now) -> ActionBarInputs {
+    static func inputs(_ conversation: String, key: SessionKey?, itemManager: String? = nil, now: Date = .now) -> ActionBarInputs {
         let store = TasksStore.shared
         let model = AppModel.shared
-        let shown = model.assistantShown(for: key)
+        let shown = model.assistantShown(for: key, itemManager: itemManager)
         let group = key?.group ?? model.hub?.group ?? ""
         let samePageManager = shown == nil || shown?.manager == model.assistantShown?.manager
         let main = samePageManager ? model.assistantMain?.sessionID : nil

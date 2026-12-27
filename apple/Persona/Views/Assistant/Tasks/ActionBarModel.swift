@@ -208,19 +208,19 @@ nonisolated struct ActionBarInputs: Equatable, Sendable {
     /// Conversations kept; the oldest goes past it.
     static let kept = 16
 
-    static func model(_ conversation: String, key: SessionKey?, manager: String? = nil) -> ActionBarModel {
-        let resolvedManager = manager ?? AppModel.shared.assistantShown(for: key)?.manager
+    static func model(_ conversation: String, key: SessionKey?, manager: String? = nil, itemManager: String? = nil) -> ActionBarModel {
+        let resolvedManager = manager ?? AppModel.shared.assistantShown(for: key, itemManager: itemManager)?.manager
         let scope = Scope(conversation: conversation, group: key?.group ?? AppModel.shared.hub?.group ?? "",
                           machine: key?.machineID, manager: resolvedManager)
-        return model(for: scope, key: key)
+        return model(for: scope, key: key, itemManager: itemManager)
     }
 
-    static func model(for scope: Scope, key: SessionKey?) -> ActionBarModel {
+    static func model(for scope: Scope, key: SessionKey?, itemManager: String? = nil) -> ActionBarModel {
         if let model = models[scope] {
             if order.last != scope { order.removeAll { $0 == scope }; order.append(scope) }
             return model
         }
-        let model = ActionBarModel { AssistantActionBar.inputs(scope.conversation, key: key) }
+        let model = ActionBarModel { AssistantActionBar.inputs(scope.conversation, key: key, itemManager: itemManager) }
         models[scope] = model
         order.append(scope)
         if order.count > kept { models[order.removeFirst()] = nil }
