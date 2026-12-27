@@ -644,10 +644,11 @@ extension QuestionDock {
     /// approvals, each under its task's name.
     @MainActor static func cards(own: [DockCard], conversation: String,
                                  store: TasksStore = .shared,
+                                 shown: AssistantLists.Shown? = nil,
                                  interactionsOf: ((TodoItem) -> [Interaction])? = nil) -> [DockCard] {
         let interactionsOf = interactionsOf ?? { store.interactions($0) }
         let model = AppModel.shared
-        let taskEntries = store.tasks(of: conversation).map { ($0.title, interactionsOf($0)) }
+        let taskEntries = store.tasks(of: conversation, shown: shown).map { ($0.title, interactionsOf($0)) }
         return mergeCards(own: own, taskEntries: taskEntries, sessionFor: { model.session($0) })
     }
 

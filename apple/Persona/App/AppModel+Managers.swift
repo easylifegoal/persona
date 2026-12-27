@@ -229,6 +229,22 @@ extension AppModel {
         return AssistantLists.Shown(roster: roster, manager: roster.owner(assistantManagerID))
     }
 
+    /// The manager whose lists and trays `key` (nil: the Persona page's current assistant) shows; nil with one manager.
+    /// Another assistant's conversation opened from a notification, link or inbox keeps its own manager; spaces keep
+    /// the default manager.
+    func assistantShown(for key: SessionKey?) -> AssistantLists.Shown? {
+        guard let roster = managerRoster, roster.isMulti else { return nil }
+        if let key {
+            if let s = session(key), s.inSpace {
+                return AssistantLists.Shown(roster: roster, manager: roster.defaultID)
+            }
+            if let other = otherAssistant(of: key) {
+                return AssistantLists.Shown(roster: roster, manager: other.id)
+            }
+        }
+        return AssistantLists.Shown(roster: roster, manager: roster.owner(assistantManagerID))
+    }
+
     /// Manager `id` is the current assistant from now on, on this device (nil: the hub's default again, whichever that
     /// becomes): the Persona page's settings, conversations and readiness are that manager's. The pick is the manager
     /// itself, so it stays when another one becomes the default. Nothing for one the roster hasn't installed, or keeps
