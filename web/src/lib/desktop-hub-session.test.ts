@@ -4,6 +4,7 @@ import type { DesktopHubGroup } from "../../../spec/desktop-bridge";
 import { clearTemporaryViewToken, setTemporaryViewToken, setToken } from "./api";
 import { storedCredentials } from "./compatibility";
 import { hubToRemember } from "./desktop-hub-rosters";
+import { LEGACY_SCHEME } from "./compatibility";
 import { availableAddresses, groupSavedHubs, hubSessionReport, isPairingLink, pairingLinkHost, reportHubSession, signInFromDesktop } from "./desktop-hub-session";
 
 const TOKEN = `jd_${"a1".repeat(24)}`;
@@ -158,6 +159,7 @@ describe("saved hubs of one group", () => {
 
   it("recognizes pairing links and the host they name", () => {
     expect(isPairingLink(" persona://pair?url=https%3A%2F%2Fhub.example&token=jp_x ")).toBe(true);
+    expect(isPairingLink(`${LEGACY_SCHEME}://pair?url=https%3A%2F%2Fhub.example&token=jp_x`)).toBe(true);
     expect(isPairingLink("persona://link?url=https%3A%2F%2Fhub.example")).toBe(false);
     expect(isPairingLink("https://hub.example")).toBe(false);
     expect(pairingLinkHost("persona://pair?url=https%3A%2F%2Fhub.example%3A8443%2Fp&token=jp_x")).toBe("hub.example:8443");

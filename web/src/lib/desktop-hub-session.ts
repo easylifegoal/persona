@@ -1,6 +1,7 @@
 import type { DesktopHubGroup, DesktopHubSessionReport, DesktopKnownHubEntry, DesktopMeshHubReport } from "../../../spec/desktop-bridge";
 import { ApiError, getToken, isTemporaryViewSession } from "./api";
 import { pair } from "./auth";
+import { canonicalAppURL } from "./compatibility";
 import { addedDirectly, groupOfHub, normalizedHubURL, useDesktopSnapshot } from "./desktop-hub-rosters";
 import { loadHubs, loadRemoved, type SavedHub } from "./hubs";
 
@@ -72,7 +73,7 @@ export function knownHubEntries(): DesktopKnownHubEntry[] {
 }
 
 export function isPairingLink(value: string): boolean {
-  return /^(?:persona|jarvis):\/\/pair\/?\?/i.test(value.trim());
+  return /^persona:\/\/pair\/?\?/i.test(canonicalAppURL(value.trim()));
 }
 
 export function pairingLinkHost(link: string): string {
